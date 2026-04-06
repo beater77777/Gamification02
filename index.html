@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Life RPG</title>
+<link rel="manifest" href="manifest.json">
+<style>
+body{
+font-family: system-ui,-apple-system,sans-serif;
+background:#0f1115;
+color:white;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:flex-start;
+min-height:100vh;
+margin:0;
+padding:20px;
+}
+.card{
+background:#171a21;
+padding:20px;
+border-radius:20px;
+width:95%;
+max-width:450px;
+box-shadow:0 10px 30px rgba(0,0,0,0.5);
+margin-bottom:20px;
+}
+.title{
+font-size:24px;
+opacity:.8;
+margin-bottom:10px;
+text-align:center;
+}
+.level{
+font-size:36px;
+font-weight:700;
+margin:10px 0;
+text-align:center;
+}
+.xp, .goal-progress{
+opacity:.7;
+margin-bottom:15px;
+text-align:center;
+}
+.bar{
+height:12px;
+background:#2a2f3a;
+border-radius:10px;
+overflow:hidden;
+margin-bottom:15px;
+}
+.progress{
+height:100%;
+background:linear-gradient(90deg,#6ee7ff,#8b5cf6);
+width:0%;
+transition:.3s;
+}
+button{
+background:linear-gradient(135deg,#6ee7ff,#8b5cf6);
+border:none;
+width:60px;
+height:60px;
+font-size:32px;
+border-radius:50%;
+color:white;
+cursor:pointer;
+box-shadow:0 6px 20px rgba(0,0,0,.5);
+margin-left:10px;
+transition: transform 0.2s;
+}
+button:active{
+transform:scale(1.2);
+}
+.task{
+display:flex;
+align-items:center;
+justify-content:space-between;
+margin-bottom:10px;
+}
+input[type=text]{
+flex:1;
+padding:8px;
+border-radius:10px;
+border:none;
+margin-right:10px;
+}
+.streaks{
+text-align:center;
+margin:10px 0;
+}
+.streaks span{
+font-size:24px;
+margin:0 2px;
+}
+.stats{
+opacity:.7;
+font-size:14px;
+margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<div class="card">
+<div class="title">🔥 LIFE RPG 🔥</div>
+<div class="streaks" id="streaks"></div>
+<div class="level" id="level">10</div>
+<div class="xp" id="xp">51 XP</div>
+<div class="bar"><div class="progress" id="progress"></div></div>
+<div class="goal-progress" id="goalProgress">Цель: 5 XP</div>
+<div class="bar"><div class="progress" id="goalBar"></div></div>
+</div>
+
+<div class="card">
+<div class="title">Задачи</div>
+<div id="tasks"></div>
+<div style="display:flex; margin-top:10px;">
+<input type="text" id="newTask" placeholder="Новая задача">
+<button onclick="addTask()">+</button>
+</div>
+</div>
+
+<div class="card stats">
+<div class="title">Статистика</div>
+<div id="stats"></div>
+</div>
+
+<script>
+
+// --------- Данные ---------
+let data = JSON.parse(localStorage.getItem('lifeRPG')) || {
+    xp:51,
+    level:10,
+    tasks:[{name:"поинт",xp:0}],
+    streaks:{},
+    goal:5,
+};
+let today = new Date().toISOString().slice(0,10);
+
+// --------- Сохранение ---------
+function saveData(){localStorage.setItem('lifeRPG',JSON.stringify(data));}
+
+// --------- Статистика ---------
+function updateStats(){
+    let statsDiv = document.getElementById('stats');
+    let html="";
+    let keys = Object.keys(data.streaks).sort((a,b)=>b.localeCompare(a));
+    for(let k of keys){
+        html+=k+": "+data.streaks[k]+" XP<br>";
+    }
+    statsDiv.innerHTML=html;
+}
+
+// --------- Стрики ---------
+function updateStreaks(){
+    let streakDiv = document.getElementById('streaks');
+    let html="";
+    let consecutive=0;
+    let sortedKeys = Object.keys(data.streaks).sort();
+    for(let d of sortedKeys){
+        if(data.streaks[d]>0){
+            consecutive++;
+        } else { consecutive=0; }
+        if(d==today && data.streaks[d]>0){html+="🔥";} else {html+="❄️";}
+    }
+    streakDiv.innerHTML=html;
+}
+
+// --------- UI обновление ---------
+function updateUI(){
+    // уровень
+    data.level=Math.floor(data.xp/5);
+    document.getElementById('level').innerText = data.level;
+    document.getElementById('xp').innerText = data.xp+" XP";
+    document.getElementById('progress').style.width=((data.xp%5)/5*100)+"%";
+
+    // цель
+    let goal = data.goal;
+    document.getElementById('goalProgress').innerText="Цель: "+goal+" XP";
+    let todayXP = data.streaks[today] || 0;
+    document.getElementById('goalBar').style.width = Math.min((todayXP/goal*100),100)+"%";
+
+    // задачи
+    let tasksDiv = document.getElementById('tasks');
+    tasksDiv.innerHTML="";
+    data.tasks.forEach((t,i)=>{
+        let div = document.createElement('div');
+        div.className="task";
+        div.innerHTML=`<span>${t.name}</span><button onclick="addXP(${i})">+</button>`;
+        tasksDiv.appendChild(div);
+    });
+
+    updateStreaks();
+    updateStats();
+    saveData();
+}
+
+// --------- Добавить XP ---------
+function addXP(taskIndex){
+    data.xp++;
+    let tname = data.tasks[taskIndex].name;
+    if(!data.streaks[today]) data.streaks[today]=0;
+    data.streaks[today]++;
+    updateUI();
+}
+
+// --------- Добавить задачу ---------
+function addTask(){
+    let name = document.getElementById('newTask').value.trim();
+    if(name.length>0){
+        data.tasks.push({name:name,xp:0});
+        document.getElementById('newTask').value="";
+        updateUI();
+    }
+}
+
+// --------- Задаем цель ---------
+function setGoal(goal){
+    data.goal=goal;
+    updateUI();
+}
+
+// --------- Инициализация ---------
+updateUI();
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}
+
+</script>
+
+</body>
+</html>
